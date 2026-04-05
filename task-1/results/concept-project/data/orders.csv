@@ -1,0 +1,6 @@
+order_id,customer_name,amount,status
+1001,John Doe,1500,completed
+1002,Jane Smith,3200,completed
+1003,Bob Johnson,450,pending
+1004,Alice Brown,7800,completed
+1005,Charlie Wilson,1200,cancelled
