@@ -1,0 +1,14 @@
+---
+# ═══════════════════════════════════════════════════════════════════════
+# PersistentVolumeClaim для хранения экспортированных CSV
+# ═══════════════════════════════════════════════════════════════════════
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: export-data-pvc
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi

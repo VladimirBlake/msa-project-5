@@ -1,0 +1,51 @@
+---
+# ═══════════════════════════════════════════════════════════════════════
+# CronJob: ежедневный экспорт данных из PostgreSQL в CSV
+# Расписание: каждый день в 20:00 (MSK, UTC+3 → 17:00 UTC)
+# ═══════════════════════════════════════════════════════════════════════
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: db-export-cronjob
+  labels:
+    app: db-export
+spec:
+  schedule: "0 20 * * *"             # 20:00 по московскому времени
+  timeZone: "Europe/Moscow"          # K8s ≥ 1.27: явная таймзона
+  concurrencyPolicy: Forbid          # Не запускать новый, пока старый не завершён
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  startingDeadlineSeconds: 300       # Окно запуска — 5 мин
+  jobTemplate:
+    spec:
+      backoffLimit: 2                # Повторных попыток при ошибке
+      activeDeadlineSeconds: 3600    # Максимальное время выполнения — 1 час
+      template:
+        metadata:
+          labels:
+            app: db-export
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: db-export
+              image: db-export:latest
+              imagePullPolicy: IfNotPresent
+              envFrom:
+                - secretRef:
+                    name: db-credentials
+                - configMapRef:
+                    name: export-config
+              volumeMounts:
+                - name: export-data
+                  mountPath: /export-data
+              resources:
+                requests:
+                  cpu: 250m
+                  memory: 256Mi
+                limits:
+                  cpu: "1"
+                  memory: 512Mi
+          volumes:
+            - name: export-data
+              persistentVolumeClaim:
+                claimName: export-data-pvc

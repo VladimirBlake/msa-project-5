@@ -1,0 +1,11 @@
+---
+# ═══════════════════════════════════════════════════════════════════════
+# ConfigMap: список таблиц для экспорта
+# ═══════════════════════════════════════════════════════════════════════
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: export-config
+data:
+  EXPORT_TABLES: "shipments,shipment_events,drivers,vehicles,clients"
+  OUTPUT_DIR: "/export-data"
