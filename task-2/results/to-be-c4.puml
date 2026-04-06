@@ -1,0 +1,22 @@
+@startuml
+
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+AddBoundaryTag("kubernetes", $sprite="img:Kubernetes.png{scale=0.05}" )
+
+Boundary(k8s, "Kubernetes Cluster", $tags="kubernetes") {
+    ContainerDb(db, "БД Прайс-листов", "PostgreSQL", "Актуальные данные о ценах на товары")
+    Container(K8sJob, "Kubernetes CronJob", "Python", "Обработка прайс-листов")
+    Container(monitoring, "Система мониторинга", "Prometheus + Grafana")
+    Container(logging, "Система логирования", "ELK / Loki")
+}
+
+Component(csv, "CSV Файл", "Файл с прайс-листами", "Результат обработки")
+
+Rel(K8sJob, db, "Чтение и запись данных о прайс-листах", "JDBC")
+Rel(K8sJob, csv, "Генерация CSV файла с результатами", "Файл")
+Rel(K8sJob, monitoring, "Экспортирует метрики", "HTTP")
+Rel(K8sJob, logging, "Пишет логи", "ELK / Loki")
+
+@enduml

@@ -15,6 +15,9 @@ public class JobCompletionNotificationListener implements JobExecutionListener {
 
 	private static final Logger log = LoggerFactory.getLogger(JobCompletionNotificationListener.class);
 
+	/** Максимальное количество записей для вывода в лог при верификации */
+	private static final int VERIFICATION_SAMPLE_SIZE = 20;
+
 	private final JdbcTemplate jdbcTemplate;
 
 	public JobCompletionNotificationListener(JdbcTemplate jdbcTemplate) {
@@ -24,11 +27,15 @@ public class JobCompletionNotificationListener implements JobExecutionListener {
 	@Override
 	public void afterJob(JobExecution jobExecution) {
 		if (jobExecution.getStatus() == BatchStatus.COMPLETED) {
-			log.info("!!! JOB FINISHED! Time to verify the results");
+			// Безопасная верификация: считаем общее количество, выводим только sample
+			Integer totalCount = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM products", Integer.class);
+			log.info("!!! JOB FINISHED! Total products in database: {}", totalCount);
 
+			log.info("--- Verification sample (first {} rows) ---", VERIFICATION_SAMPLE_SIZE);
 			jdbcTemplate
-					.query("SELECT productId, productSku, productName, productAmount, productData FROM products", new DataClassRowMapper<>(Product.class))
-					.forEach(person -> log.info("Transformed <{}> in the database.", person));
+				.query("SELECT productId, productSku, productName, productAmount, productData FROM products ORDER BY productId LIMIT " + VERIFICATION_SAMPLE_SIZE,
+					new DataClassRowMapper<>(Product.class))
+				.forEach(product -> log.info("Transformed <{}> in the database.", product));
 		}
 	}
 }

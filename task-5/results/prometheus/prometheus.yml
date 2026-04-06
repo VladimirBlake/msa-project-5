@@ -1,0 +1,22 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+# Подключаем файл с правилами алертов
+rule_files:
+  - "alerts.yml"
+
+scrape_configs:
+  # Метрики Spring Batch приложения через Actuator
+  - job_name: 'batch-processing'
+    metrics_path: '/actuator/prometheus'
+    scrape_interval: 5s
+    static_configs:
+      - targets: ['app:8080']
+        labels:
+          application: batch-processing
+
+  # Self-мониторинг Prometheus
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']

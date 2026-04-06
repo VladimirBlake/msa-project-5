@@ -1,0 +1,43 @@
+---
+# ═══════════════════════════════════════════════════════════════════════
+# Job: одноразовый ручной запуск экспорта (для тестирования)
+# kubectl apply -f k8s/job-manual.yaml
+# ═══════════════════════════════════════════════════════════════════════
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: db-export-manual
+  labels:
+    app: db-export
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 3600
+  template:
+    metadata:
+      labels:
+        app: db-export
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: db-export
+          image: db-export:latest
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - secretRef:
+                name: db-credentials
+            - configMapRef:
+                name: export-config
+          volumeMounts:
+            - name: export-data
+              mountPath: /export-data
+          resources:
+            requests:
+              cpu: 250m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+      volumes:
+        - name: export-data
+          persistentVolumeClaim:
+            claimName: export-data-pvc

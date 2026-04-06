@@ -5,42 +5,59 @@ import org.slf4j.LoggerFactory;
 
 import org.springframework.batch.item.ItemProcessor;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.jdbc.core.DataClassRowMapper;
+import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
-import java.util.concurrent.atomic.AtomicReference;
-
+/**
+ * Процессор обогащает данные о товарах информацией из программы лояльности.
+ *
+ * Стратегия обработки рассчитана на высокие нагрузки (400K+ строк/сутки):
+ * - НЕ загружаем всю таблицу loyality_data в память (при росте данных это приведёт к OOM).
+ * - Для каждого товара выполняется точечный SELECT по индексированному PK (productSku) —
+ *   это O(log N) по B-tree индексу PostgreSQL, что даёт стабильное время ответа
+ *   независимо от размера таблицы.
+ * - При chunk size = 1000 и 400K строк получается всего 400 chunk'ов.
+ *   Внутри каждого chunk'а запросы к loyality_data попадают в buffer cache PostgreSQL,
+ *   что делает lookup практически бесплатным.
+ * - Параметризованный запрос (prepared statement) кешируется на стороне JDBC-драйвера.
+ */
 @Component
 public class ProductItemProcessor implements ItemProcessor<Product, Product> {
 
 	private static final Logger log = LoggerFactory.getLogger(ProductItemProcessor.class);
 
+	private static final String LOYALTY_LOOKUP_SQL =
+		"SELECT loyalityData FROM loyality_data WHERE productSku = ?";
+
 	@Autowired
 	private JdbcTemplate jdbcTemplate;
 
-    @Override
+	@Override
 	public Product process(final Product product) {
-		final Long productId = product.productId();
-		final Long productSku = product.productSku();
-		final String productName = product.productName();
-		final Long productAmount = product.productAmount();
-		final String productData = product.productData();
+		String enrichedData = lookupLoyalityData(product.productSku(), product.productData());
 
-		AtomicReference<Product> transformedProduct = new AtomicReference<>(new Product(productId, productSku, productName, productAmount, productData));
+		Product transformedProduct = new Product(
+			product.productId(),
+			product.productSku(),
+			product.productName(),
+			product.productAmount(),
+			enrichedData
+		);
 
-		String sql = "SELECT * FROM loyality_data WHERE productSku=" + productSku ;
-		jdbcTemplate.query(sql, new DataClassRowMapper<>(Loyality.class))
-				.stream().findAny().map(Loyality::loyalityData).map(loyalityData -> {
-                    return new Product(productId, productSku, productName, productAmount, loyalityData);
-				}).map( p -> {
-					transformedProduct.set(p);
-                    return null;
-                });
-
-		log.info("Transforming ({}) into ({})", product, transformedProduct.get());
-
-		return transformedProduct.get();
+		log.info("Transforming ({}) into ({})", product, transformedProduct);
+		return transformedProduct;
 	}
 
+	/**
+	 * Точечный lookup по PK-индексу. Prepared statement кешируется JDBC-драйвером.
+	 * При отсутствии данных лояльности — возвращаем исходное значение productData.
+	 */
+	private String lookupLoyalityData(Long productSku, String defaultData) {
+		try {
+			return jdbcTemplate.queryForObject(LOYALTY_LOOKUP_SQL, String.class, productSku);
+		} catch (EmptyResultDataAccessException e) {
+			return defaultData;
+		}
+	}
 }

@@ -1,0 +1,33 @@
+@startuml TradeWare_Containers
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+Person(warehouse_employee, "Сотрудник склада")
+
+
+System_Boundary(tradeware, "TradeWare System") {
+    Container(angular, "Angular Frontend", "Angular + WebSockets", "UI для склада и менеджеров\nОтображение остатков, аналитики")
+    Container(monolith, "WildFly Monolith", "Java 11", "Основное ERP-приложение\n(REST API, бизнес-логика)")
+    Container(spring_batch, "Spring Batch ETL Service", "Java + Spring Boot", "Обрабатывает CSV: валидация, обогащение, запись")
+    Container(monitoring, "Monitoring Stack", "Prometheus + Grafana + Loki", "Сбор метрик, логов, алертов")
+    
+    ContainerDb(postgres, "PostgreSQL", "Database", "Хранит остатки, Job Repository, ошибки, справочники")
+}
+
+System_Ext(gcs, "Google Cloud Storage", "Хранилище файлов отчётов")
+System_Ext(gcp_ops, "GCP Operations Suite", "Логи и метрики инфраструктуры")
+
+Rel(warehouse_employee, angular, "Загружает отчёт, смотрит остатки", "HTTPS")
+Rel(angular, monolith, "REST API / WebSockets", "JSON")
+
+Rel(warehouse_employee, gcs, "Загружает CSV", "Web UI")
+Rel(gcs, spring_batch, "Читает CSV", "GCS API")
+Rel(spring_batch, postgres, "Пишет batch-записи", "JDBC")
+Rel(monolith, postgres, "Читает/пишет", "JDBC")
+
+Rel(spring_batch, monitoring, "Export метрик", "Prometheus")
+Rel(monolith, monitoring, "Export метрик")
+
+Rel(spring_batch, gcp_ops, "Логи stdout")
+Rel(monolith, gcp_ops, "Логи")
+
+@enduml

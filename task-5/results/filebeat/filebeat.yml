@@ -1,0 +1,25 @@
+filebeat.inputs:
+  - type: docker
+    combine_partial: true
+    containers:
+      path: "/usr/share/dockerlogs/data"
+      stream: "stdout"
+      ids:
+        - "*"
+    exclude_files: ['\.gz$']
+    ignore_older: 10m
+
+processors:
+  - decode_json_fields:
+      fields: ["log", "message"]
+      target: ""
+      overwrite_keys: true
+  - add_docker_metadata:
+      host: "unix:///var/run/docker.sock"
+
+output.logstash:
+  hosts: ["logstash:5044"]
+
+logging.level: info
+logging.to_files: false
+logging.to_syslog: false
