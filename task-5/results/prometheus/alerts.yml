@@ -1,0 +1,22 @@
+groups:
+  - name: batch-processing-alerts
+    rules:
+      # Алерт 1: Приложение недоступно
+      - alert: BatchProcessingDown
+        expr: up{job="batch-processing"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "Spring Batch приложение недоступно"
+          description: "batch-processing не отвечает более 30 секунд."
+
+      # Алерт 2: Высокое потребление Heap-памяти (>80%)
+      - alert: HighHeapMemoryUsage
+        expr: jvm_memory_used_bytes{area="heap"} / jvm_memory_max_bytes{area="heap"} > 0.8
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Высокое потребление Heap-памяти"
+          description: "JVM Heap usage > 80% более 1 минуты."

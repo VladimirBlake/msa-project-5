@@ -1,0 +1,44 @@
+@startuml TradeWare_Monitoring
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+Person(warehouse_employee, "Сотрудник склада")
+Person(devops, "DevOps / SRE")
+
+System_Boundary(tradeware, "TradeWare System") {
+    Container(angular, "Angular Frontend", "Angular + WebSockets", "UI для склада и менеджеров")
+    Container(monolith, "WildFly Monolith", "Java 11", "Основное ERP-приложение")
+    Container(spring_batch, "Spring Batch ETL", "Java 21 + Spring Boot", "ETL: CSV → обогащение → PostgreSQL\nЭкспорт метрик через Actuator\nJSON-логирование через Logstash Encoder")
+
+    ContainerDb(postgres, "PostgreSQL", "Database", "Продукты, остатки, Job Repository")
+
+    Container(prometheus, "Prometheus", "Monitoring", "Сбор метрик по pull-модели\nХранение time-series\nАлерты (rules)")
+    Container(grafana, "Grafana", "Visualization", "Дашборды метрик\nОповещения")
+
+    Container(elasticsearch, "Elasticsearch", "Search Engine", "Хранение и индексация логов")
+    Container(logstash, "Logstash", "Log Pipeline", "Приём логов от Filebeat\nПарсинг, маршрутизация")
+    Container(filebeat, "Filebeat", "Log Shipper", "Сбор Docker stdout логов\nОтправка в Logstash")
+    Container(kibana, "Kibana", "Log UI", "Поиск и визуализация логов")
+}
+
+System_Ext(gcs, "Google Cloud Storage", "Хранилище CSV-файлов")
+
+Rel(warehouse_employee, angular, "Загружает отчёт, смотрит остатки", "HTTPS")
+Rel(angular, monolith, "REST API / WebSockets", "JSON")
+
+Rel(gcs, spring_batch, "Читает CSV", "GCS API")
+Rel(spring_batch, postgres, "Пишет batch-записи", "JDBC")
+Rel(monolith, postgres, "Читает/пишет", "JDBC")
+
+' Мониторинг
+Rel(prometheus, spring_batch, "Scrape /actuator/prometheus", "HTTP pull")
+Rel(grafana, prometheus, "Запросы PromQL", "HTTP")
+Rel(devops, grafana, "Смотрит дашборды и алерты", "HTTPS")
+
+' Логирование
+Rel(spring_batch, filebeat, "JSON-логи stdout", "Docker log driver")
+Rel(filebeat, logstash, "Beats protocol", "TCP:5044")
+Rel(logstash, elasticsearch, "Индексация", "HTTP")
+Rel(devops, kibana, "Поиск логов", "HTTPS")
+Rel(kibana, elasticsearch, "Запросы", "HTTP")
+
+@enduml

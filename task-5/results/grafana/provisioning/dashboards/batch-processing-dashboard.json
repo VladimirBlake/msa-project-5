@@ -1,0 +1,61 @@
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "panels": [
+    {
+      "title": "Application Status (USE: Errors)",
+      "type": "stat",
+      "gridPos": { "h": 5, "w": 6, "x": 0, "y": 0 },
+      "targets": [
+        { "expr": "up{job=\"batch-processing\"}", "legendFormat": "status", "refId": "A" }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            { "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "UP", "color": "green" } }, "type": "value" }
+          ]
+        }
+      }
+    },
+    {
+      "title": "CPU Usage % (USE: Utilization)",
+      "type": "gauge",
+      "gridPos": { "h": 5, "w": 6, "x": 6, "y": 0 },
+      "targets": [
+        { "expr": "process_cpu_usage{job=\"batch-processing\"} * 100", "legendFormat": "CPU %", "refId": "A" }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0, "max": 100,
+          "thresholds": { "steps": [ { "color": "green", "value": null }, { "color": "yellow", "value": 50 }, { "color": "red", "value": 80 } ] }
+        }
+      }
+    },
+    {
+      "title": "JVM Heap Memory (USE: Utilization + Saturation)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 5 },
+      "targets": [
+        { "expr": "jvm_memory_used_bytes{area=\"heap\", job=\"batch-processing\"}", "legendFormat": "Used", "refId": "A" },
+        { "expr": "jvm_memory_max_bytes{area=\"heap\", job=\"batch-processing\"}", "legendFormat": "Max", "refId": "B" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "bytes" } }
+    },
+    {
+      "title": "DB Connection Pool (USE: Utilization + Saturation)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 5 },
+      "targets": [
+        { "expr": "hikaricp_connections_active{job=\"batch-processing\"}", "legendFormat": "Active (Utilization)", "refId": "A" },
+        { "expr": "hikaricp_connections_idle{job=\"batch-processing\"}", "legendFormat": "Idle", "refId": "B" },
+        { "expr": "hikaricp_connections_pending{job=\"batch-processing\"}", "legendFormat": "Pending (Saturation)", "refId": "C" }
+      ]
+    }
+  ],
+  "refresh": "5s",
+  "schemaVersion": 38,
+  "title": "Batch Processing Dashboard",
+  "uid": "batch-processing-dash",
+  "time": { "from": "now-15m", "to": "now" }
+}
